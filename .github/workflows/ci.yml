@@ -14,7 +14,7 @@ jobs:
     runs-on: self-hosted
     permissions:
       contents: read
-      security-events: write # Required for CodeQL / Trivy SARIF uploads
+      security-events: write
 
     steps:
       - name: Checkout Code
@@ -25,19 +25,17 @@ jobs:
         with:
           node-version: 20
 
-      # 1. TEST (Frontend)
+      # 1. TEST (Runs in repo root)
       - name: Install & Test Frontend
-        working-directory: ./client
         run: |
           npm ci
           npm test --if-present
 
-      # 2. BUILD (Verify React compiles cleanly)
+      # 2. BUILD (Runs in repo root)
       - name: Build Frontend
-        working-directory: ./client
         run: npm run build
 
-      # 3. CODE SCANNING (CodeQL for JS/TS vulnerabilities)
+      # 3. CODE SCANNING (CodeQL for JS/TS)
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
@@ -46,9 +44,9 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
 
-      # 4. IMAGE BUILD (Uses your manual v1/v2 tag)
+      # 4. IMAGE BUILD (Uses '.' since Dockerfile is in repo root)
       - name: Build Frontend Docker Image
-        run: docker build -t pern-client:${{ inputs.image_tag }} ./client
+        run: docker build -t pern-client:${{ inputs.image_tag }} .
 
       # 5. IMAGE SCANNING (Trivy vulnerability scan)
       - name: Scan Frontend Image with Trivy
@@ -56,6 +54,6 @@ jobs:
         with:
           image-ref: 'pern-client:${{ inputs.image_tag }}'
           format: 'table'
-          exit-code: '1' # Fails the pipeline if Critical/High vulns are found
+          exit-code: '1'
           ignore-unfixed: true
           severity: 'CRITICAL,HIGH'
