@@ -1,0 +1,61 @@
+name: PERN Frontend CI & Security Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Enter image version tag (e.g. v1, v2)'
+        required: true
+        type: string
+        default: 'v1'
+
+jobs:
+  frontend-ci:
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      security-events: write # Required for CodeQL / Trivy SARIF uploads
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # 1. TEST (Frontend)
+      - name: Install & Test Frontend
+        working-directory: ./client
+        run: |
+          npm ci
+          npm test --if-present
+
+      # 2. BUILD (Verify React compiles cleanly)
+      - name: Build Frontend
+        working-directory: ./client
+        run: npm run build
+
+      # 3. CODE SCANNING (CodeQL for JS/TS vulnerabilities)
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+
+      # 4. IMAGE BUILD (Uses your manual v1/v2 tag)
+      - name: Build Frontend Docker Image
+        run: docker build -t pern-client:${{ inputs.image_tag }} ./client
+
+      # 5. IMAGE SCANNING (Trivy vulnerability scan)
+      - name: Scan Frontend Image with Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'pern-client:${{ inputs.image_tag }}'
+          format: 'table'
+          exit-code: '1' # Fails the pipeline if Critical/High vulns are found
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
