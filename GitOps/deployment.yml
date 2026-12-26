@@ -16,6 +16,6 @@ spec:
     spec:
       containers:
         - name: pern-frontend
-          image: <your-dockerhub-username>/pern-client:v1
+          image: ashu3041/pern-client:v2
           ports:
             - containerPort: 80
