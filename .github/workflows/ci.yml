@@ -28,7 +28,7 @@ jobs:
       # 1. TEST
       - name: Install & Test Frontend
         run: |
-          npm ci
+          npm i
           npm test --if-present
 
       # 2. BUILD
